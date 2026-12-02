@@ -1,47 +1,192 @@
+<div align="center">
+
 # Low-Cost Wearable for Activity Monitoring
 
-**How many sensors, where, and how fast?** · FENG 497 · Group 61
+**How many sensors, where on the body, and at what sampling rate?**
 
-We look for the smallest, cheapest and most energy-efficient IMU setup that still recognises daily activities accurately. From the public PAMAP2 dataset we build 126 sensor configurations (7 placements × 6 sampling rates × 3 channel sets) and score each one on:
+A reproducible research prototype for evaluating wearable IMU configurations for human activity recognition.
 
-| Score | Measure | Work package |
-|---|---|---|
-| Accuracy | macro F1, Random Forest, leave-one-subject-out | WP5 |
-| Battery life | days, datasheet-based power model | WP4 |
-| Cost | hardware cost per kit | WP7 |
+**FENG 497 · Group 61 · İzmir University of Economics**
 
-The configurations that no other setup beats on all three form the **Pareto front**. An interactive dashboard (WP6) recommends a setup for a given budget and battery life.
+![Python](https://img.shields.io/badge/Python-%E2%89%A53.10-3776AB?logo=python&logoColor=white)
+![Framework](https://img.shields.io/badge/ML-scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+![Dashboard](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Research%20prototype-6C757D)
 
-## Repository structure
+[Overview](#overview) · [Methodology](#methodology) · [Initial results](#initial-results) · [Quick start](#quick-start) · [Dashboard](#interactive-dashboard) · [Repository structure](#repository-structure)
 
+</div>
+
+---
+
+## Overview
+
+Wearable activity recognition can involve trade-offs between classification performance, battery life, hardware cost, and the number of devices worn by a person.
+
+This project investigates whether a **smaller, lower-power sensor configuration** can recognize daily activities nearly as well as a full three-IMU setup. We evaluate configurations derived from the [PAMAP2 Physical Activity Monitoring dataset](https://archive.ics.uci.edu/dataset/231/pamap2+physical+activity+monitoring), which includes measurements from IMUs worn on the wrist, chest, and ankle.
+
+Our system evaluates three objectives:
+
+| Objective | Metric | Work package |
+| --- | --- | --- |
+| Activity recognition | Random Forest, person-independent macro F1 | WP5 |
+| Battery life | Estimated operating days, based on sensor-component current consumption | WP4 |
+| Hardware affordability | Estimated cost per wearable kit | WP7 |
+
+The long-term goal is to identify **Pareto-efficient trade-offs** and recommend configurations for elderly monitoring, fitness, and rehabilitation use cases. These recommendations require all three objective tables; preliminary dashboard values must not be interpreted as final research findings.
+
+## Study design
+
+| Dimension | Values |
+| --- | --- |
+| Body locations | Wrist, chest, ankle |
+| Location combinations | 7 non-empty subsets |
+| Sampling frequencies | 100, 50, 25, 20, 10, 5 Hz |
+| Sensor channel sets | Accelerometer; accelerometer + gyroscope; accelerometer + gyroscope + magnetometer |
+| Total configurations | **7 × 6 × 3 = 126** |
+| Dataset | PAMAP2, nine participants |
+| Primary evaluation | 8 person-held-out folds (subjects 101–108 individually held out; subject 109 in training) |
+
+The `acc` configuration also uses derived linear-acceleration and tilt features computed from acceleration measurements; it is not limited to the raw acceleration channels.
+
+## Methodology
+
+```mermaid
+flowchart TD
+    A["PAMAP2 IMU recordings"] --> B["Cleaning and interpolation"]
+    B --> C["Sensor fusion"]
+    C --> D["4-second windows, 50% overlap"]
+    D --> E["Feature extraction at six rates"]
+    E --> F["126 sensor configurations"]
+    F --> G["Random Forest + person-held-out evaluation"]
+    G --> H["accuracy.csv · WP5"]
+    I["Datasheet-based energy model · WP4"] --> J["energy.csv"]
+    K["Parts and pricing · WP7"] --> L["cost.csv"]
+    H --> M["Join by configuration ID"]
+    J --> M
+    L --> M
+    M --> N["Pareto analysis"]
+    N --> O["Streamlit dashboard · WP6"]
 ```
-├── src/g61/       # project code (Python package)
-├── notebooks/     # base notebooks from the supervisor + experiments
-├── dashboard/     # Streamlit dashboard (WP6)
-├── tests/         # tests (run with pytest)
-├── data/          # PAMAP2 is downloaded here (not in git)
-├── outputs/       # generated tables and figures (not in git)
-├── requirements.txt
-└── pyproject.toml
-```
 
-## Setup
+### Classification and evaluation (WP5)
+
+1. Clean the PAMAP2 sensor channels and generate the required derived features.
+2. Segment the data into **4-second windows with 50% overlap**.
+3. Extract fixed-length numerical features for each sampling frequency and channel selection.
+4. Train a **100-tree Random Forest** for each configuration and evaluation fold.
+5. Evaluate on a participant not included in that fold's training data. Fit missing-feature imputation using **training data only**, then apply it to the held-out participant.
+6. Report pooled macro F1 and the mean and standard deviation of fold-level macro F1 scores.
+
+**Evaluation detail:** The current notebook uses eight person-held-out folds, testing subjects **101–108** in turn. Subject **109 is included in training** but is not used as an independent test fold. This is a subject-independent evaluation, but it is not the full nine-fold LOSO protocol.
+
+### Initial results
+
+The following is the **initial reference configuration**, not a claim that it is optimal:
+
+| Configuration | Pooled macro F1 | Mean fold macro F1 | Fold standard deviation |
+| --- | ---: | ---: | ---: |
+| Wrist + chest + ankle · 100 Hz · Acc + Gyro + Mag | **0.9181** | 0.9104 | 0.0709 |
+
+The WP5 experiment has been run locally across all **126 configurations**. The complete result CSV is a generated artifact, not tracked in Git. Results should be reviewed together with energy and cost estimates before making design recommendations.
+
+> **Metric note:** A macro F1 of 0.9181 does **not** mean 91.81% accuracy. Macro F1 gives equal importance to the activity classes when averaging their F1 scores.
+
+## Quick start
+
+**Requirements:** Python 3.10 or newer, Git, and the Python dependencies listed in `requirements.txt`.
 
 ```bash
 git clone https://github.com/Ezgiercin/FENG497_Group61.git
 cd FENG497_Group61
-pip install -r requirements.txt
-pip install -e .
+
+python3 -m venv .venv
+source .venv/bin/activate  # macOS / Linux
+
+python -m pip install -r requirements.txt
+python -m pip install -e .
 ```
 
-## How we work
+For Windows, activate the environment with `.venv\Scripts\activate` instead.
 
-1. Do not push directly to `main`. Create a branch for your work package
-2. Open a **Pull Request** into `main`, one other member reviews it before merging.
-3. Do not edit the base notebooks in `notebooks/`. Work on a copy (e.g. `notebooks/wp5_ezgi.ipynb`).
-4. Do not commit data or outputs, the pipeline recreates them.
+### Run the tests
 
+```bash
+python -m pytest -q
+```
 
-## Data
+### Launch the interactive dashboard
 
-Reiss A., *PAMAP2 Physical Activity Monitoring*, UCI Machine Learning Repository, 2012, doi:10.24432/C5NW2H, CC BY 4.0.
+```bash
+streamlit run dashboard/app.py
+```
+
+The dashboard reads `outputs/accuracy.csv`, `outputs/energy.csv`, and `outputs/cost.csv` when they exist. **If a score table is missing, the current implementation generates explicitly labeled mock values** so that the interface can still be explored. Mock scores are for demonstration only; do not use them as measured performance, cost, or battery-life results.
+
+### Reproduce the sensor experiments
+
+1. Obtain PAMAP2 from the [UCI dataset page](https://archive.ics.uci.edu/dataset/231/pamap2+physical+activity+monitoring) and place the protocol files under `data/PAMAP2_Dataset/Protocol/`.
+2. Open the project's [`notebooks/` directory](notebooks/). Run a **copy** of the supervisor's pipeline notebook; do not edit the base notebook.
+3. Follow the preparation, feature extraction, and WP5 classification cells to generate the feature matrices and evaluation results.
+4. Save the complete WP5 output to `outputs/accuracy.csv`, with one row per configuration.
+
+> **Reproducibility status:** Some parts of the research pipeline still require running notebook cells in sequence. A fully automated, one-command end-to-end experiment is a planned improvement, **not a current feature**.
+
+## Output data contract
+
+The dashboard combines the three work-package outputs by the **same configuration `id`**, e.g. `wrist+chest+ankle|100Hz|acc+gyro+mag`.
+
+| File | Required fields | Meaning |
+| --- | --- | --- |
+| `accuracy.csv` | `id`, `macro_f1` | WP5: pooled macro F1 per configuration (optional: `f1_fold_mean`, `f1_fold_std`) |
+| `energy.csv` | `id`, `battery_days` | WP4: estimated battery life |
+| `cost.csv` | `id`, `cost` | WP7: estimated kit price in EUR |
+
+Generated data and downloaded PAMAP2 files are **excluded from Git** via `.gitignore`.
+
+## Interactive dashboard
+
+The [Streamlit dashboard](dashboard/app.py) allows users to explore sensor configurations under constraints such as maximum budget, minimum battery life, minimum macro F1, accepted body placements, and available sensor channels.
+
+It visualizes the accuracy–battery–cost trade-off and highlights **Pareto-optimal** configurations: setups for which no alternative is at least as good on all three criteria and strictly better on at least one.
+
+A permanent screenshot and a deployed demo link can be added when the jury-facing interface and deployment have been finalized.
+
+## Repository structure
+
+```text
+FENG497_Group61/
+├── dashboard/
+│   └── app.py                 # Streamlit application
+├── src/g61/
+│   ├── configs.py             # Generate and parse the 126 configurations
+│   ├── scores.py              # Read real/mock tables and join by config ID
+│   ├── pareto.py              # Identify non-dominated configurations
+│   └── mock.py                # Clearly labeled demonstration data
+├── notebooks/                # Supervisor notebooks and WP experiments
+├── tests/                    # Automated Python tests
+├── data/                     # Local PAMAP2 input (not committed)
+├── outputs/                  # Generated CSVs and plots (not committed)
+├── requirements.txt
+├── pyproject.toml
+└── README.md
+```
+
+## Collaboration and contributions
+
+- Create a feature branch for each work package or improvement; **do not push directly to `main`**.
+- Open a pull request and request another team member's review before merging.
+- Work on copies of the original notebooks rather than editing the supervisor's source notebooks.
+- Keep generated outputs and raw dataset files out of Git; document how to regenerate them.
+- Clearly separate **measured results** from **simulated/mock values** in code, figures, and presentations.
+
+## Dataset and attribution
+
+Reiss, A. (2012). *PAMAP2 Physical Activity Monitoring*. UCI Machine Learning Repository. [https://doi.org/10.24432/C5NW2H](https://doi.org/10.24432/C5NW2H).
+
+**Project:** FENG 497 — Group 61, İzmir University of Economics  
+**Supervisor:** Asst. Prof. Dr. Masoud Abedinifar
+
+---
+
+*Research prototype under active development. Battery-life, price, and final user-specific recommendations will be finalized after WP4, WP5, and WP7 results have been integrated and checked.*
