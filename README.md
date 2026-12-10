@@ -88,7 +88,7 @@ The following is the **initial reference configuration**, not a claim that it is
 | --- | ---: | ---: | ---: |
 | Wrist + chest + ankle · 100 Hz · Acc + Gyro + Mag | **0.9181** | 0.9104 | 0.0709 |
 
-The WP5 experiment has been run across all **126 configurations**. The complete table is tracked in [`results/accuracy.csv`](results/accuracy.csv). Results should be reviewed together with energy and cost estimates before making design recommendations.
+The WP5 experiment has been run across all **126 configurations**. The complete table is tracked in [`results/accuracy.csv`](results/accuracy.csv). WP4 battery-life estimates for all 126 configurations are in [`results/energy.csv`](results/energy.csv) (with a conservative–optimistic range); hardware cost (WP7) is still pending. Results should be reviewed together with energy and cost estimates before making design recommendations.
 
 > **Metric note:** A macro F1 of 0.9181 does **not** mean 91.81% accuracy. Macro F1 gives equal importance to the activity classes when averaging their F1 scores.
 
@@ -125,12 +125,14 @@ The dashboard looks for `accuracy.csv`, `energy.csv`, and `cost.csv` first in `r
 
 ### Reproduce the sensor experiments
 
-1. The notebook downloads PAMAP2 from the [UCI dataset page](https://archive.ics.uci.edu/dataset/231/pamap2+physical+activity+monitoring) into `data/pamap2/` on first run (or set `PAMAP2_DIR` to an existing copy).
-2. Open the project's [`notebooks/` directory](notebooks/). Run a **copy** of the supervisor's pipeline notebook; do not edit the base notebook.
-3. Follow the preparation, feature extraction, and WP5 classification cells to generate the feature matrices and evaluation results.
-4. Save the complete WP5 output to `outputs/accuracy.csv`, with one row per configuration. Once reviewed, copy it to `results/accuracy.csv` so that the team and the dashboard use the same final table.
+Open [`notebooks/FENG497_G61_Full_Pipeline.ipynb`](notebooks/FENG497_G61_Full_Pipeline.ipynb) and choose **Run all** (a few minutes, plus the PAMAP2 download on the first run; works locally and on Colab).
 
-> **Reproducibility status:** Some parts of the research pipeline still require running notebook cells in sequence. A fully automated, one-command end-to-end experiment is a planned improvement, **not a current feature**.
+- On the first run the notebook downloads PAMAP2 from the [UCI dataset page](https://archive.ics.uci.edu/dataset/231/pamap2+physical+activity+monitoring) into `data/` (or set `PAMAP2_DIR` to an existing copy).
+- WP5 is not re-run: the notebook loads `results/accuracy.csv`. Set `RECOMPUTE_ACCURACY = True` in §0 to repeat all 126 evaluations (several hours, resumable; output in `outputs/accuracy.csv`; copy it to `results/` once reviewed).
+- WP4 and WP7 sections are skipped until their code or tables exist; §13 then uses labelled mock values.
+- Figures are saved to `outputs/figures/`, the per-profile recommendations to `outputs/recommendations.csv`.
+
+The supervisor's base notebook (`FENG497_G61_Pipeline.ipynb`) is kept unchanged for reference.
 
 ## Output data contract
 
@@ -139,7 +141,7 @@ The dashboard combines the three work-package outputs by the **same configuratio
 | File | Required fields | Meaning |
 | --- | --- | --- |
 | `accuracy.csv` | `id`, `macro_f1` | WP5: pooled macro F1 per configuration (optional: `f1_fold_mean`, `f1_fold_std`) |
-| `energy.csv` | `id`, `battery_days` | WP4: estimated battery life |
+| `energy.csv` | `id`, `battery_days` | WP4: estimated battery life (optional: `battery_days_conservative`, `battery_days_optimistic`) |
 | `cost.csv` | `id`, `cost` | WP7: estimated kit price in EUR |
 
 Generated data and downloaded PAMAP2 files are **excluded from Git** via `.gitignore`. Final, reviewed score tables are kept in `results/`.
@@ -162,6 +164,7 @@ FENG497_Group61/
 │   ├── configs.py             # Generate and parse the 126 configurations
 │   ├── scores.py              # Read real/mock tables and join by config ID
 │   ├── pareto.py              # Identify non-dominated configurations
+│   ├── profiles.py            # User profiles and the recommendation rule
 │   └── mock.py                # Clearly labeled demonstration data
 ├── notebooks/                # Supervisor notebooks and WP experiments
 ├── tests/                    # Automated Python tests
