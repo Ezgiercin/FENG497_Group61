@@ -12,28 +12,14 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from g61.pareto import pareto_mask
+from g61.profiles import (ALL_CHANNELS, ALL_PLACEMENTS, LIMIT_KEYS, PROFILES, recommend,
+                          within_limits)
 from g61.scores import load_scores
 
 ROOT = Path(__file__).resolve().parents[1]
 CHANNEL_NAMES = {"acc": "accelerometer", "acc+gyro": "accelerometer + gyroscope",
                  "acc+gyro+mag": "accelerometer + gyroscope + magnetometer"}
-ALL_PLACEMENTS = ["wrist", "chest", "ankle"]
-ALL_CHANNELS = list(CHANNEL_NAMES)
 TABLE_LABELS = {"accuracy": "accuracy (WP5)", "energy": "battery life (WP4)", "cost": "cost (WP7)"}
-
-# Limits for each user profile. PLACEHOLDERS until the group fixes them (WP7 / literature).
-PROFILES = {
-    "Elderly monitoring": {"budget": 30, "battery": 14, "f1": 0.70,
-                           "placements": ["wrist"], "channels": ALL_CHANNELS,
-                           "why": "worn all day: one comfortable wrist sensor, long battery, low price"},
-    "Fitness": {"budget": 25, "battery": 7, "f1": 0.75,
-                "placements": ALL_PLACEMENTS, "channels": ALL_CHANNELS,
-                "why": "price-sensitive consumer: cheapest setup with acceptable accuracy"},
-    "Rehabilitation": {"budget": 70, "battery": 3, "f1": 0.88,
-                       "placements": ALL_PLACEMENTS, "channels": ALL_CHANNELS,
-                       "why": "clinical use: highest accuracy, charged every few days"},
-}
-LIMIT_KEYS = ["budget", "battery", "f1", "placements", "channels"]
 
 # Colours (reference data-viz palette)
 COST_SCALE = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0e3d7e"]  # cheap -> expensive
@@ -48,22 +34,6 @@ def get_scores():
     return load_scores(ROOT / "results", ROOT / "outputs")
 
 
-def within_limits(scores, limits):
-    """Boolean mask of the setups that meet every limit."""
-    allowed = set(limits["placements"])
-    return ((scores.cost <= limits["budget"])
-            & (scores.battery_days >= limits["battery"])
-            & (scores.macro_f1 >= limits["f1"])
-            & scores.placements.str.split("+").map(lambda ps: set(ps) <= allowed)
-            & scores.channels.isin(limits["channels"]))
-
-
-def recommend(feasible):
-    """The most accurate setup; ties go to longer battery, then lower cost."""
-    return feasible.sort_values(["macro_f1", "battery_days", "cost"],
-                                ascending=[False, False, True]).iloc[0]
-
-
 def describe(row):
     return f"{' + '.join(row.placements.split('+'))} · {row.rate} Hz · {CHANNEL_NAMES[row.channels]}"
 
@@ -73,7 +43,9 @@ BUDGET_MAX = math.ceil(scores.cost.max())
 BATTERY_MAX = math.ceil(scores.battery_days.max())
 
 # ---------------------------------------------------------------- sidebar
-defaults = {"budget": BUDGET_MAX, "battery": 0, "f1": 0.60,
+RATES = sorted(scores.rate.unique())
+RULE_TEXT = {"most_accurate": "the most accurate setup", "cheapest": "the cheapest setup"}
+defaults = {"budget": BUDGET_MAX, "battery": 0, "f1": 0.60, "min_rate": RATES[0],
             "placements": ALL_PLACEMENTS, "channels": ALL_CHANNELS}
 for key, value in defaults.items():
     st.session_state.setdefault(key, value)
@@ -84,6 +56,9 @@ def apply_profile():
     if preset:
         for key in LIMIT_KEYS:
             st.session_state[key] = preset[key]
+        if preset["budget"] is None:                       # no price limit from the literature yet
+            st.session_state.budget = BUDGET_MAX
+        st.session_state.min_rate = max([r for r in RATES if r <= preset["min_rate"]] or [RATES[0]])
 
 
 with st.sidebar:
@@ -93,6 +68,7 @@ with st.sidebar:
     st.slider("Maximum budget per kit (€)", 0, BUDGET_MAX, key="budget")
     st.slider("Minimum battery life (days)", 0, BATTERY_MAX, key="battery")
     st.slider("Minimum accuracy (macro F1)", 0.50, 1.00, step=0.01, key="f1")
+    st.select_slider("Minimum sampling rate (Hz)", RATES, key="min_rate")
     st.multiselect("Body positions the user accepts", ALL_PLACEMENTS, key="placements")
     st.multiselect("Sensor types", ALL_CHANNELS, key="channels",
                    format_func=lambda c: CHANNEL_NAMES[c])
@@ -103,7 +79,8 @@ scores["feasible"] = within_limits(scores, limits)
 feasible = scores[scores.feasible].copy()
 if len(feasible):
     feasible["best_tradeoff"] = pareto_mask(feasible)
-    best = recommend(feasible)
+    rule = PROFILES.get(st.session_state.profile, {}).get("rule", "most_accurate")
+    best = recommend(feasible, rule)
 
 # ---------------------------------------------------------------- header
 st.title("Sensor Setup Finder")
@@ -130,7 +107,7 @@ else:
         c2.metric("Battery life", f"{best.battery_days:.0f} days")
         c3.metric("Cost per kit", f"€{best.cost:.0f}")
         c4.metric("Setups within your limits", f"{len(feasible)} / {len(scores)}")
-        st.caption("The most accurate setup within your limits. "
+        st.caption(f"{RULE_TEXT[rule].capitalize()} within your limits. "
                    f"{int(feasible.best_tradeoff.sum())} of them are best trade-offs "
                    "(no other setup in your range is better on all three scores).")
 
@@ -179,17 +156,21 @@ with tab_profiles:
     rows = []
     for name, p in PROFILES.items():
         fp = scores[within_limits(scores, p)]
-        r = recommend(fp) if len(fp) else None
+        r = recommend(fp, p["rule"]) if len(fp) else None
         rows.append({
             "Profile": name,
-            "Limits": (f"≤ €{p['budget']}, ≥ {p['battery']} days, F1 ≥ {p['f1']:.2f}, "
-                       f"{' / '.join(p['placements'])}"),
+            "Limits": ((f"≤ €{p['budget']}, " if p["budget"] is not None else "")
+                       + f"≥ {p['battery']} days, F1 ≥ {p['f1']:.2f}"
+                       + (f", ≥ {p['min_rate']} Hz" if p["min_rate"] else "")
+                       + f", {' / '.join(p['placements'])}"),
+            "Picks": RULE_TEXT[p["rule"]],
             "Recommended setup": describe(r) if r is not None else "none meets the limits",
             "F1": r.macro_f1 if r is not None else None,
             "Battery (days)": r.battery_days if r is not None else None,
             "Cost (€)": r.cost if r is not None else None,
             "Options": len(fp),
             "Why these limits": p["why"],
+            "Sources": p["sources"],
         })
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
         "F1": st.column_config.NumberColumn(format="%.2f"),
@@ -197,16 +178,20 @@ with tab_profiles:
         "Cost (€)": st.column_config.NumberColumn(format="%.0f"),
         "Options": st.column_config.NumberColumn("Setups that qualify"),
     })
-    st.caption("One recommendation per user profile: the most accurate setup that meets the "
-               "profile's limits. The limits are placeholders until the group agrees on them.")
+    st.caption("One recommendation per user profile: the most accurate setup within its limits. "
+               "The limits are placeholders until the group sets them from the proposal's references.")
 
 with tab_table:
+    # WP4 reports battery life as a range (conservative - optimistic) when it has one
+    battery_range = [c for c in ["battery_days_conservative", "battery_days_optimistic"] if c in scores]
     table = scores.sort_values("macro_f1", ascending=False)[
-        ["id", "macro_f1", "battery_days", "cost", "pareto", "feasible"]]
+        ["id", "macro_f1", "battery_days", *battery_range, "cost", "pareto", "feasible"]]
     st.dataframe(table, hide_index=True, width="stretch", column_config={
         "id": "Setup",
         "macro_f1": st.column_config.NumberColumn("Accuracy (F1)", format="%.2f"),
         "battery_days": st.column_config.NumberColumn("Battery (days)", format="%.1f"),
+        "battery_days_conservative": st.column_config.NumberColumn("Battery, worst case", format="%.1f"),
+        "battery_days_optimistic": st.column_config.NumberColumn("Battery, best case", format="%.1f"),
         "cost": st.column_config.NumberColumn("Cost (€)", format="%.0f"),
         "pareto": st.column_config.CheckboxColumn("Pareto-optimal (all 126)"),
         "feasible": st.column_config.CheckboxColumn("Within your limits"),
