@@ -74,7 +74,7 @@ flowchart TD
 1. Clean the PAMAP2 sensor channels and generate the required derived features.
 2. Segment the data into **4-second windows with 50% overlap**.
 3. Extract fixed-length numerical features for each sampling frequency and channel selection.
-4. Train a **100-tree Random Forest** for each configuration and evaluation fold.
+4. Train a **30-tree Random Forest** for each configuration and evaluation fold.
 5. Evaluate on a participant not included in that fold's training data. Fit missing-feature imputation using **training data only**, then apply it to the held-out participant.
 6. Report pooled macro F1 and the mean and standard deviation of fold-level macro F1 scores.
 
@@ -86,11 +86,11 @@ The following is the **initial reference configuration**, not a claim that it is
 
 | Configuration | Pooled macro F1 | Mean fold macro F1 | Fold standard deviation |
 | --- | ---: | ---: | ---: |
-| Wrist + chest + ankle · 100 Hz · Acc + Gyro + Mag | **0.9181** | 0.9104 | 0.0709 |
+| Wrist + chest + ankle · 100 Hz · Acc + Gyro + Mag | **0.9094** | 0.9014 | 0.0723 |
 
-The WP5 experiment has been run across all **126 configurations**. The complete table is tracked in [`results/accuracy.csv`](results/accuracy.csv). WP4 battery-life estimates for all 126 configurations are in [`results/energy.csv`](results/energy.csv) (with a conservative–optimistic range); hardware cost (WP7) is still pending. Results should be reviewed together with energy and cost estimates before making design recommendations.
+The WP5 experiment has been run across all **126 configurations**. The complete table is tracked in [`results/accuracy.csv`](results/accuracy.csv). WP4 battery-life estimates for all 126 configurations are in [`results/energy.csv`](results/energy.csv) (with a conservative–optimistic range); WP7 one-unit kit costs (TRY) are in [`results/cost.csv`](results/cost.csv). Results should be reviewed together with energy and cost estimates before making design recommendations.
 
-> **Metric note:** A macro F1 of 0.9181 does **not** mean 91.81% accuracy. Macro F1 gives equal importance to the activity classes when averaging their F1 scores.
+> **Metric note:** A macro F1 of 0.9094 does **not** mean 90.94% accuracy. Macro F1 gives equal importance to the activity classes when averaging their F1 scores.
 
 ## Quick start
 
@@ -142,7 +142,7 @@ The dashboard combines the three work-package outputs by the **same configuratio
 | --- | --- | --- |
 | `accuracy.csv` | `id`, `macro_f1` | WP5: pooled macro F1 per configuration (optional: `f1_fold_mean`, `f1_fold_std`) |
 | `energy.csv` | `id`, `battery_days` | WP4: estimated battery life (optional: `battery_days_conservative`, `battery_days_optimistic`) |
-| `cost.csv` | `id`, `cost` | WP7: estimated kit price in EUR |
+| `cost.csv` | `id`, `cost` (optional `cost_usd`, `cost_tr_module`) | WP7: one-unit kit price in TRY (custom PCB build; 1 USD = 51.28 ₺, 16 Dec 2026) |
 
 Generated data and downloaded PAMAP2 files are **excluded from Git** via `.gitignore`. Final, reviewed score tables are kept in `results/`.
 
