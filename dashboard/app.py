@@ -90,7 +90,7 @@ with st.sidebar:
     if active_profile() and not PROFILES[active_profile()]["decided"]:
         st.info("The limits of this profile are not decided yet, so the filters below are open. "
                 "Set them yourself to explore.", icon="ℹ️")
-    st.slider("Maximum budget per kit (€)", 0, BUDGET_MAX, key="budget")
+    st.slider("Maximum budget per kit (₺)", 0, BUDGET_MAX, key="budget")
     st.slider("Minimum battery life (days)", 0, BATTERY_MAX, key="battery")
     st.slider("Minimum accuracy (macro F1)", 0.50, 1.00, step=0.01, key="f1")
     st.select_slider("Minimum sampling rate (Hz)", RATES, key="min_rate")
@@ -138,7 +138,7 @@ else:
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Accuracy (macro F1)", f"{best.macro_f1:.2f}")
         c2.metric("Battery life", f"{best.battery_days:.0f} days")
-        c3.metric("Cost per kit", f"€{best.cost:.0f}")
+        c3.metric("Cost per kit", f"₺{best.cost:,.0f}")
         c4.metric("Setups within your limits", f"{len(feasible)} / {len(scores)}")
         st.caption(f"{RULE_TEXT[rule].capitalize()} within your limits. "
                    f"{int(feasible.best_tradeoff.sum())} of them are best trade-offs "
@@ -151,7 +151,7 @@ tab_chart, tab_profiles, tab_table, tab_about = st.tabs(
 with tab_chart:
     fig = go.Figure()
     out = scores[~scores.feasible]
-    hover = ("<b>%{customdata[0]}</b><br>F1 %{y:.2f} · %{x:.0f} days · €%{customdata[1]:.0f}"
+    hover = ("<b>%{customdata[0]}</b><br>F1 %{y:.2f} · %{x:.0f} days · ₺%{customdata[1]:,.0f}"
              "<extra></extra>")
     fig.add_trace(go.Scatter(
         x=out.battery_days, y=out.macro_f1, mode="markers", name="Outside your limits",
@@ -162,7 +162,7 @@ with tab_chart:
             x=feasible.battery_days, y=feasible.macro_f1, mode="markers", name="Within your limits",
             marker=dict(size=10, color=feasible.cost, colorscale=COST_SCALE,
                         cmin=scores.cost.min(), cmax=scores.cost.max(),
-                        colorbar=dict(title="Cost (€)", thickness=12),
+                        colorbar=dict(title="Cost (₺)", thickness=12),
                         line=dict(width=2, color="rgba(255,255,255,0.9)")),
             customdata=feasible[["id", "cost"]], hovertemplate=hover))
         front = feasible[feasible.best_tradeoff]
@@ -192,7 +192,7 @@ with tab_profiles:
         if p["decided"]:
             fp = scores[within_limits(scores, p)]
             r = recommend(fp, p["rule"]) if len(fp) else None
-            limits = ((f"≤ €{p['budget']}, " if p["budget"] is not None else "")
+            limits = ((f"≤ ₺{p['budget']}, " if p["budget"] is not None else "")
                       + f"≥ {p['battery']} days, F1 ≥ {p['f1']:.2f}"
                       + (f", ≥ {p['min_rate']} Hz" if p["min_rate"] else "")
                       + f", {' / '.join(p['placements'])}")
@@ -205,15 +205,15 @@ with tab_profiles:
                                   else "none meets the limits" if p["decided"] else "–"),
             "F1": r.macro_f1 if r is not None else None,
             "Battery (days)": r.battery_days if r is not None else None,
-            "Cost (€)": r.cost if r is not None else None,
+            "Cost (₺)": r.cost if r is not None else None,
         })
     profile_table = pd.DataFrame(rows)
     if not any(p["decided"] for p in PROFILES.values()):  # no numbers to show yet
-        profile_table = profile_table.drop(columns=["F1", "Battery (days)", "Cost (€)"])
+        profile_table = profile_table.drop(columns=["F1", "Battery (days)", "Cost (₺)"])
     st.dataframe(profile_table, hide_index=True, width="stretch", column_config={
         "F1": st.column_config.NumberColumn(format="%.2f"),
         "Battery (days)": st.column_config.NumberColumn(format="%.0f"),
-        "Cost (€)": st.column_config.NumberColumn(format="%.0f"),
+        "Cost (₺)": st.column_config.NumberColumn(format="%.0f"),
     })
     st.caption("One recommendation per user profile once its limits are set (from the proposal's "
                "references, with the supervisor). Until then the profiles only describe the users.")
@@ -229,7 +229,7 @@ with tab_table:
         "battery_days": st.column_config.NumberColumn("Battery (days)", format="%.1f"),
         "battery_days_conservative": st.column_config.NumberColumn("Battery, worst case", format="%.1f"),
         "battery_days_optimistic": st.column_config.NumberColumn("Battery, best case", format="%.1f"),
-        "cost": st.column_config.NumberColumn("Cost (€)", format="%.0f"),
+        "cost": st.column_config.NumberColumn("Cost (₺)", format="%.0f"),
         "pareto": st.column_config.CheckboxColumn("Pareto-optimal (all 126)"),
         "feasible": st.column_config.CheckboxColumn("Within your limits"),
     })
