@@ -6,6 +6,9 @@ The limits of every profile are NOT DECIDED yet: they will be set from the propo
 together with the supervisor. To set them, pass the limits to _profile below, e.g.
     _profile("Fitness", None, "...", budget=25, battery=7, f1=0.75)
 A profile without limits recommends nothing and leaves the dashboard filters open.
+
+Only healthy-user profiles are offered: PAMAP2 has healthy subjects only, so the accuracy of a
+patient group (rehabilitation, neurological disorders) would be overestimated.
 """
 
 ALL_PLACEMENTS = ["wrist", "chest", "ankle"]
@@ -23,31 +26,16 @@ def _profile(group, variant, why, budget=None, battery=None, f1=None, min_rate=N
             "rule": rule, "sources": sources}
 
 
-# One entry per selectable profile. A group with several entries has sub-options
-# (e.g. Rehabilitation: free-living / supervised); "variant" is None for a group without them.
+# One entry per selectable profile. A group with several entries has sub-options (the dashboard
+# then asks GROUP_QUESTION[group]); "variant" is None for a group without them.
 PROFILES = {
     "Elderly monitoring": _profile(
         "Elderly monitoring", None, "worn all day at home by an older adult"),
     "Fitness": _profile(
         "Fitness", None, "a consumer tracking their own exercise"),
-    "Rehabilitation · free-living": _profile(
-        "Rehabilitation", "Free-living (at home, unsupervised)",
-        "the patient wears it alone at home during daily life"),
-    "Rehabilitation · supervised": _profile(
-        "Rehabilitation", "Supervised (clinic or with a therapist)",
-        "a therapist or caregiver puts it on during sessions"),
-    "Neurological · multiple sclerosis": _profile(
-        "Neurological disorders", "Multiple sclerosis (MS)",
-        "walking and activity tracked over days at home"),
-    "Neurological · Parkinson's disease": _profile(
-        "Neurological disorders", "Parkinson's disease",
-        "walking and daily activity tracked at home"),
-    "Neurological · stroke": _profile(
-        "Neurological disorders", "Stroke (after discharge)",
-        "use of the affected arm and walking tracked at home"),
 }
 # The question asked when a group has sub-options
-GROUP_QUESTION = {"Rehabilitation": "Where is it used?", "Neurological disorders": "Condition"}
+GROUP_QUESTION = {}
 
 
 def profile_groups(profiles=PROFILES):

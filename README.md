@@ -33,7 +33,7 @@ Our system evaluates three objectives:
 | Battery life | Estimated operating days, based on sensor-component current consumption | WP4 |
 | Hardware affordability | Estimated cost per wearable kit | WP7 |
 
-The long-term goal is to identify **Pareto-efficient trade-offs** and recommend configurations for elderly monitoring, fitness, and rehabilitation use cases. These recommendations require all three objective tables; preliminary dashboard values must not be interpreted as final research findings.
+The long-term goal is to identify **Pareto-efficient trade-offs** and recommend configurations for elderly monitoring and fitness use cases. Patient profiles (rehabilitation, neurological disorders) are not offered: PAMAP2 contains healthy subjects only, so their accuracy would be overestimated. These recommendations require all three objective tables; preliminary dashboard values must not be interpreted as final research findings.
 
 ## Study design
 
