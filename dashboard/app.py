@@ -208,6 +208,8 @@ with tab_profiles:
             "Cost (₺)": r.cost if r is not None else None,
         })
     profile_table = pd.DataFrame(rows)
+    if not any(p["variant"] for p in PROFILES.values()):  # no profile has sub-options
+        profile_table = profile_table.drop(columns="Sub-option")
     if not any(p["decided"] for p in PROFILES.values()):  # no numbers to show yet
         profile_table = profile_table.drop(columns=["F1", "Battery (days)", "Cost (₺)"])
     st.dataframe(profile_table, hide_index=True, width="stretch", column_config={
